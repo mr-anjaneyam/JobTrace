@@ -28,6 +28,8 @@ export type Job = {
   salaryText?: string;
   deadlineText?: string;
   deadlineAt?: number;
+  openedAt?: number;
+  closedAt?: number | null;
 };
 
 const BRAND_PALETTE: Array<Job['brand']> = ['ink', 'sage', 'clay', 'gold', 'lilac'];
@@ -218,10 +220,15 @@ export function transformApiJob(apiJob: ApiJob): Job {
   const deadlineText: string = apiJob.deadline_text || bdObj?.deadline_text || '';
   const deadlineAt: number | undefined = apiJob.deadline_at ?? bdObj?.deadline_at;
 
-  // Calculate days ago
+  // Calculate days ago and exact latest opening timestamp
   const nowSec = Date.now() / 1000;
   const timeRef = apiJob.posted_at || apiJob.first_seen;
   const daysAgo = timeRef ? Math.max(0, Math.floor((nowSec - timeRef) / 86400)) : 1;
+  const latestPeriodOpen = apiJob.periods?.reduce<number | undefined>((latest, p) => (
+    p.opened_at != null && (latest == null || p.opened_at > latest) ? p.opened_at : latest
+  ), undefined);
+  const openedAt = latestPeriodOpen ?? apiJob.first_seen ?? apiJob.posted_at;
+  const closedAt = apiJob.closed_at ?? null;
 
   const seniority = inferSeniority(apiJob.title, apiJob.reason);
   const mark = getCompanyMark(apiJob.company);
@@ -260,6 +267,8 @@ export function transformApiJob(apiJob: ApiJob): Job {
     salaryText,
     deadlineText,
     deadlineAt,
+    openedAt,
+    closedAt,
   };
 }
 

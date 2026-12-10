@@ -71,6 +71,10 @@ export function MapPlaceCard({
       setLiveness({ status: 'idle', reason: 'Historical opening; availability may have changed.' });
       return;
     }
+    if (job.closedAt != null) {
+      setLiveness({ status: 'archived', reason: 'Listing was closed or expired.' });
+      return;
+    }
 
     let isMounted = true;
     setLiveness({ status: 'checking', reason: 'Checking listing availability...' });

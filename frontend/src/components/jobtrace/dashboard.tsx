@@ -12,7 +12,12 @@ import { useWorkspace } from '@/hooks/use-workspace';
 import { usePresence } from '@/hooks/use-presence';
 import { useJobFeed } from '@/hooks/use-job-feed';
 import { api, type ApiJob } from '@/lib/api';
-import { isJobActiveAt } from '@/lib/timeline';
+import {
+  DEFAULT_TIMELINE_WINDOW,
+  isJobInTimelineWindow,
+  resolveTimelineBounds,
+  type TimelineWindow,
+} from '@/lib/timeline';
 import { JobTimeline } from './job-timeline';
 import { GoogleMapView } from './google-map-view';
 import { MapOmnibox } from './map-omnibox';
@@ -35,6 +40,7 @@ export function Dashboard({
   const rawJobs = feed.data?.timeline?.jobs ?? NO_JOBS;
   const loadState = feed.refresh;
   const [timelineTime, setTimelineTime] = useState<number | null>(null);
+  const [timelineWindow, setTimelineWindow] = useState<TimelineWindow>(DEFAULT_TIMELINE_WINDOW);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [scanStatus, setScanStatus] = useState<string | null>(null);
@@ -108,9 +114,14 @@ export function Dashboard({
   const allJobs: Job[] = useMemo(() => {
     return rawJobs.map(transformApiJob);
   }, [rawJobs]);
+  const timelineBounds = useMemo(
+    () => resolveTimelineBounds(timelineWindow, feed.now, timelineTime),
+    [timelineWindow, feed.now, timelineTime],
+  );
+  const isHistorical = timelineTime !== null || timelineWindow.preset === 'custom';
   const visibleIds = useMemo(() => new Set(
-    rawJobs.filter((job) => isJobActiveAt(job, timelineTime ?? feed.now)).map((job) => job.id)
-  ), [rawJobs, timelineTime, feed.now]);
+    rawJobs.filter((job) => isJobInTimelineWindow(job, timelineBounds)).map((job) => job.id)
+  ), [rawJobs, timelineBounds]);
   const visibleJobs = useMemo(() => allJobs.filter((job) => visibleIds.has(job.id)), [allJobs, visibleIds]);
 
   useEffect(() => {
@@ -365,7 +376,7 @@ export function Dashboard({
           onToggleCompare={toggleCompare}
           onDiscard={handleDiscardJob}
           onVerifiedClosed={handleVerifiedClosed}
-          historical={timelineTime !== null}
+          historical={isHistorical}
         />
       )}
 
@@ -391,11 +402,20 @@ export function Dashboard({
         onOpenCompare={() => setCompareOpen(true)}
         isScanning={scanning}
         scanStatus={scanStatus}
-        historical={timelineTime !== null}
+        historical={isHistorical}
+        includeClosed={Boolean(timelineWindow.includeClosed && timelineWindow.preset !== 'all')}
         stale={Boolean(feed.error)}
       />
-      <JobTimeline now={feed.now} value={timelineTime} onChange={setTimelineTime}
-        count={filteredJobs.length} loading={!feed.data} truncated={feed.data?.timeline?.truncated ?? false} />
+      <JobTimeline
+        now={feed.now}
+        value={timelineTime}
+        onChange={setTimelineTime}
+        window={timelineWindow}
+        onWindowChange={setTimelineWindow}
+        count={filteredJobs.length}
+        loading={!feed.data}
+        truncated={feed.data?.timeline?.truncated ?? false}
+      />
 
       {/* 6. Modals (Compare, Profile, Settings) */}
       {compareOpen && compareJobs.length === 2 && (

@@ -806,7 +806,7 @@ def state(request: Request, history: bool = False):
                    AND p.opened_at <= ? AND (p.closed_at IS NULL OR p.closed_at > ?)
                    AND (p.closed_at IS NULL OR p.closed_at > p.opened_at)
                )
-               ORDER BY closed_at IS NULL DESC, score DESC NULLS LAST, id LIMIT ?""",
+               ORDER BY closed_at IS NULL DESC, score DESC NULLS LAST, first_seen DESC, id LIMIT ?""",
             (end, start, STATE_MAX_JOBS + 1),
         ).fetchall()
         history_jobs = [dict(row) for row in history_rows[:STATE_MAX_JOBS]]

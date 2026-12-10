@@ -8,6 +8,7 @@ export interface MapStatusPillProps {
   isScanning: boolean;
   scanStatus: string | null;
   historical?: boolean;
+  includeClosed?: boolean;
   stale?: boolean;
 }
 
@@ -19,6 +20,7 @@ export function MapStatusPill({
   isScanning,
   scanStatus,
   historical = false,
+  includeClosed = false,
   stale = false,
 }: MapStatusPillProps) {
   return (
@@ -49,7 +51,7 @@ export function MapStatusPill({
             <>
               <strong>{stale ? 'Updates paused' : historical ? 'JobTrace History' : 'JobTrace Live'}</strong>
               <span className="status-separator">·</span>
-              <span>{totalCount} Active</span>
+              <span>{totalCount} {includeClosed ? 'Shown' : 'Active'}</span>
               <span className="status-separator">·</span>
               <span className="text-emerald-600 font-medium">{sweetCount} Prime Fit</span>
             </>
