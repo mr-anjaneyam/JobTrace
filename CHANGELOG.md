@@ -2,7 +2,7 @@
 
 All notable changes to JobTrace are documented in this file.
 
-## [Unreleased]
+## [1.1.0] - 2026-12-10
 
 ### Added
 - **Dual-vertex opening timeline and timeframe window (`7d` default):**
