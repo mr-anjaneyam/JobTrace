@@ -7,6 +7,9 @@ export interface MapStatusPillProps {
   onOpenCompare: () => void;
   isScanning: boolean;
   scanStatus: string | null;
+  historical?: boolean;
+  includeClosed?: boolean;
+  stale?: boolean;
 }
 
 export function MapStatusPill({
@@ -16,6 +19,9 @@ export function MapStatusPill({
   onOpenCompare,
   isScanning,
   scanStatus,
+  historical = false,
+  includeClosed = false,
+  stale = false,
 }: MapStatusPillProps) {
   return (
     <div className="gmap-status-cluster gmap-ui-floating">
@@ -43,9 +49,9 @@ export function MapStatusPill({
             </span>
           ) : (
             <>
-              <strong>JobTrace Live</strong>
+              <strong>{stale ? 'Updates paused' : historical ? 'JobTrace History' : 'JobTrace Live'}</strong>
               <span className="status-separator">·</span>
-              <span>{totalCount} Active</span>
+              <span>{totalCount} {includeClosed ? 'Shown' : 'Active'}</span>
               <span className="status-separator">·</span>
               <span className="text-emerald-600 font-medium">{sweetCount} Prime Fit</span>
             </>

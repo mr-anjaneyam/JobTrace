@@ -28,6 +28,8 @@ export type Job = {
   salaryText?: string;
   deadlineText?: string;
   deadlineAt?: number;
+  openedAt?: number;
+  closedAt?: number | null;
 };
 
 const BRAND_PALETTE: Array<Job['brand']> = ['ink', 'sage', 'clay', 'gold', 'lilac'];
@@ -218,10 +220,15 @@ export function transformApiJob(apiJob: ApiJob): Job {
   const deadlineText: string = apiJob.deadline_text || bdObj?.deadline_text || '';
   const deadlineAt: number | undefined = apiJob.deadline_at ?? bdObj?.deadline_at;
 
-  // Calculate days ago
+  // Calculate days ago and exact latest opening timestamp
   const nowSec = Date.now() / 1000;
   const timeRef = apiJob.posted_at || apiJob.first_seen;
   const daysAgo = timeRef ? Math.max(0, Math.floor((nowSec - timeRef) / 86400)) : 1;
+  const latestPeriodOpen = apiJob.periods?.reduce<number | undefined>((latest, p) => (
+    p.opened_at != null && (latest == null || p.opened_at > latest) ? p.opened_at : latest
+  ), undefined);
+  const openedAt = latestPeriodOpen ?? apiJob.first_seen ?? apiJob.posted_at;
+  const closedAt = apiJob.closed_at ?? null;
 
   const seniority = inferSeniority(apiJob.title, apiJob.reason);
   const mark = getCompanyMark(apiJob.company);
@@ -260,6 +267,8 @@ export function transformApiJob(apiJob: ApiJob): Job {
     salaryText,
     deadlineText,
     deadlineAt,
+    openedAt,
+    closedAt,
   };
 }
 
@@ -346,10 +355,16 @@ export function positionMarkers(
   yAxis: MapAxis,
   width: number,
   height: number,
-  maxPins = 150
+  maxPins = 150,
+  previousPositions?: Map<string, { px: number; py: number }>
 ) {
   const placed: { job: Job; x: number; y: number; px: number; py: number; trueX: number; trueY: number }[] = [];
   const slice = data.slice(0, maxPins);
+  // Dots already on the map keep their spot so scrubbing the timeline never shuffles them
+  const reserved = slice.flatMap((job) => {
+    const point = previousPositions?.get(job.id);
+    return point ? [point] : [];
+  });
 
   // Safe area padding to prevent markers from being placed off-screen or under toolbars
   const padLeft = 40;
@@ -367,6 +382,11 @@ export function positionMarkers(
     const trueY = padTop + ((100 - y) / 100) * innerHeight;
     let px = Math.max(padLeft, Math.min(width - padRight, trueX));
     let py = Math.max(padTop, Math.min(height - padBottom, trueY));
+    const previous = previousPositions?.get(job.id);
+    if (previous) {
+      placed.push({ job, x, y, px: previous.px, py: previous.py, trueX, trueY });
+      continue;
+    }
 
     // Avoid initial overlap with the floating top-left Omnibox card (x < 460 && y < 115)
     if (px < 460 && py < 115) {
@@ -376,10 +396,11 @@ export function positionMarkers(
     const MIN_DIST = 56;
     const MIN_DIST_SQ = 3136; // 56 * 56
 
+    const obstacles = [...placed, ...reserved];
     for (let attempt = 0; attempt < 35; attempt++) {
       let collidesWithPlaced = false;
-      for (let i = placed.length - 1; i >= 0; i--) {
-        const p = placed[i];
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        const p = obstacles[i];
         const dx = p.px - px;
         const dy = p.py - py;
         if (Math.abs(dx) < MIN_DIST && Math.abs(dy) < MIN_DIST) {

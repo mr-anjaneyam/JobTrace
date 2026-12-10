@@ -40,10 +40,11 @@ JobTrace is designed to solve the fundamental fatigue of manual job hunting:
                [Notification & Delivery Dispatchers]
         ┌───────────────────────┴───────────────────────┐
         ▼                                               ▼
-[Telegram Bot Engine]                          [FastAPI Web UI]
-- Daily shortlist alerts                       - Real-time SSE live updates
-- Weekly digest messages                       - FTS5 keyword & stack search
-- Automatic 4096-char chunking                 - Profile radar breakdowns
+[Telegram Bot Engine]                          [FastAPI Web UI & React Dashboard]
+- Daily shortlist alerts                       - Opportunity Map & Match Matrix
+- Weekly digest messages                       - 30-day dual-vertex opening timeline
+- Automatic 4096-char chunking                 - FTS5 keyword & stack search
+- HTML-escaped delivery                        - Live polling, liveness check & webhook ingest
 ```
 
 ---
@@ -83,9 +84,23 @@ CREATE TABLE jobs (
     score INTEGER,
     reason TEXT,
     breakdown TEXT,
-    domain TEXT,
-    description TEXT,
-    matches_filter INTEGER DEFAULT 1
+    domain          TEXT,
+    description     TEXT,
+    matches_filter  INTEGER DEFAULT 1,
+    salary_min      REAL,
+    salary_max      REAL,
+    salary_currency TEXT,
+    salary_text     TEXT,
+    deadline_at     REAL,
+    deadline_text   TEXT,
+    last_verified_at REAL
+);
+
+CREATE TABLE job_periods (
+    id        INTEGER PRIMARY KEY,
+    job_id    TEXT NOT NULL,
+    opened_at REAL NOT NULL,
+    closed_at REAL
 );
 
 CREATE VIRTUAL TABLE jobs_fts USING fts5(
@@ -102,11 +117,13 @@ CREATE TABLE spend (
 );
 ```
 
-### Diffing & Closure Rules
+### Diffing, Intervals & Closure Rules
 1. **New Job:** A job with an ID not previously present in `jobs` is inserted with `first_seen = now` and `last_seen = now`.
 2. **Existing Job:** `last_seen = now`, `closed_at = NULL` (reopens if previously closed).
-3. **Absence-based Closure:** When a company board returns successfully without network errors, any job belonging to that company whose `last_seen < run_timestamp` is marked with `closed_at = now`.
-4. **Age-based Aggregator Expiry:** Roles from aggregator feeds (e.g. Remotive) lack presence signals and expire automatically after `expire_after_days` (default: 14 days).
+3. **Interval History (`job_periods`):** SQLite triggers record each `[opened_at, closed_at]` interval on insert, close, reopen, and delete, powering the 30-day timeline and timeframe window filtering (`/api/state?history=true`).
+4. **Absence-based Closure:** When a company board returns successfully without network errors, any job belonging to that company whose `last_seen < run_timestamp` is marked with `closed_at = now`.
+5. **Deadlines & Content Liveness:** Elapsed deadlines (`deadline.py`) and 12-hour content-based URL checks (`verifier.py`, 0 AI tokens) close archived or expired listings; HTTP 403/429 and 5xx errors stay unverified.
+6. **Age-based Aggregator Expiry:** Roles from aggregator feeds (e.g. Remotive, Arbeitnow) lack presence signals and expire automatically after `expire_after_days` (default: 14 days).
 
 ---
 

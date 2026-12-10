@@ -48,7 +48,7 @@ export const MapExploreDrawer = memo(function MapExploreDrawer({
   const sortedJobs = useMemo(() => {
     return [...jobs].sort((a, b) => {
       if (sortBy === 'recent') {
-        return a.daysAgo - b.daysAgo || b.score - a.score;
+        return (b.openedAt ?? 0) - (a.openedAt ?? 0) || a.daysAgo - b.daysAgo || b.score - a.score;
       }
       return b.score - a.score;
     });
